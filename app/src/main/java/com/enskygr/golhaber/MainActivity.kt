@@ -9,11 +9,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.runtime.DisposableEffect
 import com.enskygr.golhaber.notify.Notifier
 import com.enskygr.golhaber.notify.Scheduler
 import com.enskygr.golhaber.ui.MainScreen
 import com.enskygr.golhaber.ui.MainViewModel
 import com.enskygr.golhaber.ui.theme.GolHaberTheme
+import com.enskygr.golhaber.ui.theme.isDark
 
 class MainActivity : ComponentActivity() {
     private val vm: MainViewModel by viewModels()
@@ -23,17 +25,23 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-        )
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 33 && !Notifier.canNotify(this)) {
             askNotif.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         Scheduler.kick(this)
         setContent {
-            GolHaberTheme {
+            val dark = isDark(vm.theme)
+            DisposableEffect(dark) {
+                val clear = android.graphics.Color.TRANSPARENT
+                enableEdgeToEdge(
+                    statusBarStyle = SystemBarStyle.auto(clear, clear) { dark },
+                    navigationBarStyle = SystemBarStyle.auto(clear, clear) { dark },
+                )
+                onDispose { }
+            }
+            GolHaberTheme(dark) {
                 MainScreen(vm, onAskPermission = {
                     if (Build.VERSION.SDK_INT >= 33) askNotif.launch(Manifest.permission.POST_NOTIFICATIONS)
                 })
