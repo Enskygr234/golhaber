@@ -1,6 +1,9 @@
 package com.enskygr.golhaber.data
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -13,10 +16,10 @@ object Espn {
     const val STANDINGS = "https://site.api.espn.com/apis/v2/sports/soccer"
 }
 
-private fun JSONArray?.objects(): List<JSONObject> =
+internal fun JSONArray?.objects(): List<JSONObject> =
     if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
 
-private fun JSONObject.logo(): String =
+internal fun JSONObject.logo(): String =
     optString("logo").ifBlank { optJSONArray("logos")?.optJSONObject(0)?.optString("href").orEmpty() }
 
 private fun JSONObject?.athleteName(): String {
@@ -109,6 +112,58 @@ object StandingsRepository {
             else -> s
         }
     }
+}
+
+// =====================================================================
+// Takım fikstürü
+// =====================================================================
+
+object TeamRepository {
+    private val europe = listOf("uefa.champions", "uefa.europa", "uefa.europa.conf")
+
+    /** Favori adından ESPN kimliğini bulur: önce bilinen ligi, yoksa bütün ulusal ligler. */
+    suspend fun resolve(name: String): TeamRef? {
+        val known = PopularTeams.leagueOf(name)
+        val codes = if (known != null) listOf(known) else Leagues.all.map { it.code }.filterNot { it in europe }
+        for (code in codes) {
+            val lg = Leagues.byCode(code) ?: continue
+            val rows = runCatching { StandingsRepository.fetch(lg) }.getOrNull()?.flatMap { it.rows } ?: continue
+            val r = rows.firstOrNull { it.team == name } ?: rows.firstOrNull { teamMatches(it.team, listOf(name)) } ?: continue
+            return TeamRef(r.teamId, r.team, code, r.logo)
+        }
+        return null
+    }
+
+    /** Takımın kendi ligi ve (varsa) Avrupa kupası maçları. */
+    suspend fun schedule(league: String, teamId: String, withEurope: Boolean = true): TeamSchedule = coroutineScope {
+        val codes = if (withEurope) (listOf(league) + europe).distinct() else listOf(league)
+        val results = codes.flatMap { code -> listOf(code to "", code to "?fixture=true") }.map { (code, q) ->
+            async(Dispatchers.IO) { runCatching { fetchOne(code, teamId, q) } }
+        }.awaitAll()
+        // İlk iki istek takımın kendi ligi: ikisi de olmadıysa bağlantı sorunu vardır.
+        if (results.take(2).all { it.isFailure }) throw results.first().exceptionOrNull() ?: java.io.IOException("Bağlantı hatası")
+        val all = results.flatMap { it.getOrDefault(emptyList()) }.distinctBy { it.id }
+        TeamSchedule(
+            past = all.filter { it.state == MatchState.POST }.sortedByDescending { it.kickoff },
+            upcoming = all.filter { it.state == MatchState.PRE || it.state == MatchState.LIVE }.sortedBy { it.kickoff },
+        )
+    }
+
+    private fun fetchOne(code: String, teamId: String, query: String): List<Match> {
+        val json = JSONObject(Http.get("${Espn.SITE}/$code/teams/$teamId/schedule$query", maxAgeMs = 5 * 60_000))
+        return json.optJSONArray("events").objects().mapNotNull { ev ->
+            val slug = ev.optJSONObject("league")?.optString("slug").orEmpty()
+            val lg = Leagues.byCode(slug) ?: Leagues.byCode(code) ?: return@mapNotNull null
+            runCatching { ScoreRepository.parseEvent(ev, lg) }.getOrNull()
+        }
+    }
+}
+
+/** Takımın gözünden sonuç: 1 galibiyet, 0 beraberlik, -1 mağlubiyet. */
+fun Match.resultFor(teamId: String): Int {
+    val us = if (home.id == teamId) home else away
+    val them = if (home.id == teamId) away else home
+    return (us.score ?: 0).compareTo(them.score ?: 0)
 }
 
 // =====================================================================

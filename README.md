@@ -30,13 +30,15 @@
 | | |
 |---|---|
 | ⚽ **Canlı skorlar** | Süper Lig, TFF 1. Lig, Premier Lig, La Liga, Serie A, Bundesliga, Ligue 1, Eredivisie, Liga Portugal, Şampiyonlar Ligi, Avrupa Ligi, Konferans Ligi. Canlı maçlar 30 saniyede bir yenilenir. |
-| 📋 **Maç detayı** | Maça dokun: goller, asistler, kartlar, oyuncu değişiklikleri, topla oynama ve şut istatistikleri, ilk 11'ler ve dizilişler, stat ve hakem. |
+| 📋 **Maç detayı** | Maça dokun: goller, asistler, kartlar, oyuncu değişiklikleri, topla oynama ve şut istatistikleri, ilk 11'ler saha üzerinde, iki takımın son 5 maçı, stat ve hakem. Maçı paylaşabilirsin. |
 | 📊 **Puan durumu** | Her lig için tablo; Avrupa kupası ve küme düşme bölgeleri renkli, favori takımın vurgulu. |
 | 👟 **Gol krallığı** | Liglerin gol ve asist listeleri, penaltı golleri. |
-| 🗓️ **5 günlük fikstür** | Dünden yarına (±2 gün) maçlar, başlama saatleri ve sonuçlar. |
+| 🛡️ **Takımım** | Favori takımının sıradaki maçı, son sonuçları, fikstürü, formu ve ligdeki yeri. 9 ulusal ligden istediğin takımı seç. |
+| 🗓️ **15 günlük fikstür** | Bir hafta geriden bir hafta ileriye maçlar; tek dokunuşla sadece canlı maçlar. |
+| 🌗 **Açık ve koyu tema** | Telefonuna uyar ya da Ayarlar'dan sen seçersin. |
 | 🥅 **Gol detayları** | Golün dakikası, golcü, penaltı (P) ve kendi kalesine (KK) işaretleri; kırmızı kartlar maç kartında. |
-| 🔁 **Transfer haberleri** | Gündem, Galatasaray, Fenerbahçe, Beşiktaş, Trabzonspor ve Avrupa ligleri için son 7 günün haberleri. |
-| 🔔 **Bildirimler** | Gol, maç sonu ve yeni transfer haberleri. Maç kartındaki 🔔 ile tek maçı takip et ya da favori takım seç. |
+| 🔁 **Transfer haberleri** | Gündem, Galatasaray, Fenerbahçe, Beşiktaş, Trabzonspor ve Avrupa ligleri için son 7 günün haberleri. Oyuncu ya da takım ara, haberi kaydet, paylaş. |
+| 🔔 **Bildirimler** | Gol, maç sonu ve yeni transfer haberleri. Maçtaki zil simgesiyle tek maçı takip et ya da favori takım seç. |
 | 🎵 **Özel sesler** | Hakem düdüğü, tribün coşkusu, skorbord zili — uygulamaya gömülü, ayarlardan dinleyip seçebilirsin. |
 
 ## Kurulum
@@ -53,6 +55,7 @@ Android 8.0 (API 26) ve üzeri gerekir.
 |---|---|
 | Skorlar, golcüler, logolar | ESPN skor servisi (`site.api.espn.com/apis/site/v2/sports/soccer/{lig}/scoreboard`) |
 | Maç detayı | ESPN özet servisi (`…/soccer/{lig}/summary?event={maçId}`) |
+| Takım fikstürü | ESPN (`…/soccer/{lig}/teams/{takımId}/schedule`) |
 | Puan durumu | ESPN (`site.api.espn.com/apis/v2/sports/soccer/{lig}/standings`) |
 | Gol krallığı | ESPN istatistik servisi (`…/soccer/{lig}/statistics`); gelmezse sezonun maç sonuçlarından hesaplanır |
 | Transfer haberleri | Google Haberler RSS (Türkçe, `hl=tr`) |
@@ -74,11 +77,11 @@ Bağlantı kopar ya da sunucu meşgul olursa istekler bir kez daha denenir; puan
 app/src/main/java/com/enskygr/golhaber/
 ├── data/        Modeller, ESPN (Espn.kt) + RSS istemcileri, ayarlar
 ├── notify/      Bildirim kanalları, arka plan kontrolü (CheckWorker)
-└── ui/          Jetpack Compose ekranları: Skorlar, Maç detayı, Puan, Transfer, Ayarlar
+└── ui/          Jetpack Compose ekranları: Maçlar, Maç detayı, Takımım, Puan, Transfer, Ayarlar
 app/src/main/res/raw/   whistle.ogg · crowd.ogg · classic.ogg · chime.ogg
 ```
 
-Kotlin 2.0 · Android 15 (API 35) hedefli · Jetpack Compose (Material 3) · WorkManager · Coil
+Kotlin 2.0 · Android 15 (API 35) hedefli · Jetpack Compose (Material 3) · WorkManager · Coil · [Barlow](docs/BARLOW-LICENSE.txt) yazı tipi (SIL OFL 1.1)
 
 ## Kendin derle
 

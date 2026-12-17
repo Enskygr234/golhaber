@@ -63,6 +63,14 @@ data class Match(
 
 data class CardEvent(val minute: String, val player: String, val home: Boolean)
 
+/** Favori takımın ESPN kimliği. [league] takımın kendi ligi. */
+data class TeamRef(val id: String, val name: String, val league: String, val logo: String)
+
+/** Takım sayfası: oynanmış maçlar yeniden eskiye, gelecek maçlar yakından uzağa. */
+data class TeamSchedule(val past: List<Match>, val upcoming: List<Match>)
+
+data class TeamPage(val ref: TeamRef, val schedule: TeamSchedule, val row: StandingRow?, val leagueName: String)
+
 // ---------------- Puan durumu
 
 data class StandingRow(
@@ -162,12 +170,15 @@ object NewsTopics {
     )
 }
 
+/** Eski sürümlerde listeden seçilen takımların ligi; kimliklerini bulmak için. */
 object PopularTeams {
-    val all = listOf(
-        "Galatasaray", "Fenerbahçe", "Beşiktaş", "Trabzonspor", "Başakşehir", "Samsunspor", "Göztepe",
-        "Real Madrid", "Barcelona", "Atlético Madrid",
-        "Manchester City", "Liverpool", "Arsenal", "Manchester United", "Chelsea", "Tottenham Hotspur",
-        "Bayern Munich", "Borussia Dortmund", "Bayer Leverkusen",
-        "Inter Milan", "AC Milan", "Juventus", "Napoli",
+    private val leagues = mapOf(
+        "tur.1" to listOf("Galatasaray", "Fenerbahçe", "Beşiktaş", "Trabzonspor", "Başakşehir", "Samsunspor", "Göztepe"),
+        "esp.1" to listOf("Real Madrid", "Barcelona", "Atlético Madrid"),
+        "eng.1" to listOf("Manchester City", "Liverpool", "Arsenal", "Manchester United", "Chelsea", "Tottenham Hotspur"),
+        "ger.1" to listOf("Bayern Munich", "Borussia Dortmund", "Bayer Leverkusen"),
+        "ita.1" to listOf("Inter Milan", "AC Milan", "Juventus", "Napoli"),
     )
+
+    fun leagueOf(name: String): String? = leagues.entries.firstOrNull { name in it.value }?.key
 }

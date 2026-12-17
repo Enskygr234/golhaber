@@ -22,7 +22,7 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
 object Http {
-    private const val UA = "Mozilla/5.0 (Linux; Android) GolHaber/1.1"
+    private const val UA = "Mozilla/5.0 (Linux; Android) GolHaber/1.2"
 
     /** Kısa ömürlü bellek önbelleği: aynı adresi saniyeler içinde tekrar çekmemek için. */
     private val cache = object : LinkedHashMap<String, Pair<Long, String>>(32, 0.75f, true) {
@@ -83,7 +83,7 @@ fun String.norm(): String {
 }
 
 fun teamMatches(teamName: String, favorites: Collection<String>): Boolean {
-    val n = teamName.norm()
+    val n = teamName.norm().let { if (it == "internazionale") "inter milan" else it }
     return favorites.any { f ->
         val fn = f.norm()
         fn.isNotEmpty() && (n == fn || n.contains(fn) || fn.contains(n))
@@ -136,8 +136,10 @@ object ScoreRepository {
                 id = t.optString("id"),
                 name = name,
                 shortName = t.optString("shortDisplayName").ifBlank { name },
-                logo = t.optString("logo"),
-                score = c.optString("score").toIntOrNull(),
+                logo = t.logo(),
+                // Skor listesinde metin, takım fikstüründe {value, displayValue} nesnesi gelir.
+                score = c.optJSONObject("score")?.optString("displayValue")?.toIntOrNull()
+                    ?: c.optString("score").toIntOrNull(),
             )
             if (c.optString("homeAway") == "home") home = side else away = side
         }
@@ -218,6 +220,7 @@ object NewsRepository {
     suspend fun fetch(query: String): List<NewsItem> = withContext(Dispatchers.IO) {
         parse(Http.get(url(query)))
             .distinctBy { it.title.norm() }
+            .distinctBy { it.link }
             .sortedByDescending { it.published ?: Instant.EPOCH }
     }
 

@@ -2,49 +2,57 @@ package com.enskygr.golhaber.ui
 
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Surface
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.enskygr.golhaber.R
 import com.enskygr.golhaber.data.NewsItem
-import com.enskygr.golhaber.data.NewsTopics
 import com.enskygr.golhaber.ui.theme.GH
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-
-private val badgeColors = listOf(
-    Color(0xFF2563EB), Color(0xFFDC2626), Color(0xFF7C3AED), Color(0xFFEA580C),
-    Color(0xFF0891B2), Color(0xFFDB2777), Color(0xFF16A34A), Color(0xFFCA8A04),
-)
 
 fun relativeTime(i: Instant?): String {
     if (i == null) return ""
@@ -67,35 +75,51 @@ fun NewsScreen(vm: MainViewModel) {
     val open: (NewsItem) -> Unit = { n ->
         runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(n.link))) }
     }
+    val share: (NewsItem) -> Unit = { n ->
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "${n.title}\n${n.link}")
+        runCatching { ctx.startActivity(Intent.createChooser(send, "Haberi paylaş")) }
+    }
+    val list = if (vm.showSaved) vm.savedNews else vm.news
+    val savedLinks = vm.savedNews.map { it.link }.toSet()
     Column(Modifier.fillMaxSize()) {
+        SearchBox(vm.newsQuery, onSearch = vm::searchNews)
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(NewsTopics.all, key = { it.label }) { t ->
-                Chip(t.label, vm.topic == t, { vm.selectTopic(t) }, accent = GH.Gold)
+            if (vm.savedNews.isNotEmpty() || vm.showSaved) item(key = "#saved") {
+                Chip("Kaydettiklerim", vm.showSaved, { vm.openSaved() })
+            }
+            items(vm.newsTopics(), key = { it.label }) { t ->
+                Chip(t.label, !vm.showSaved && vm.newsQuery.isBlank() && vm.topic.label == t.label, { vm.selectTopic(t) })
             }
         }
         PullToRefreshBox(
-            isRefreshing = vm.newsLoading && vm.news.isNotEmpty(),
-            onRefresh = { vm.refreshNews() },
+            isRefreshing = !vm.showSaved && vm.newsLoading && list.isNotEmpty(),
+            onRefresh = { if (!vm.showSaved) vm.refreshNews() },
             modifier = Modifier.fillMaxSize(),
         ) {
             LazyColumn(
                 Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 24.dp),
             ) {
                 when {
-                    vm.newsLoading && vm.news.isEmpty() -> item { LoadingBlock() }
-                    vm.newsError != null && vm.news.isEmpty() -> item {
-                        CenterMessage("📡", "Bağlantı sorunu", vm.newsError ?: "", "Tekrar dene") { vm.refreshNews() }
+                    vm.showSaved && list.isEmpty() -> item {
+                        CenterMessage(R.drawable.ic_save, "Kayıtlı haber yok", "Bir haberin altındaki yer imine dokun, burada dursun.")
                     }
-                    vm.news.isEmpty() -> item {
-                        CenterMessage("🗞️", "Henüz haber yok", "Bu konu için son 7 günde transfer haberi bulunamadı.")
+                    !vm.showSaved && vm.newsLoading && list.isEmpty() -> item { LoadingBlock() }
+                    !vm.showSaved && vm.newsError != null && list.isEmpty() -> item {
+                        CenterMessage(R.drawable.ic_news, "Bağlantı sorunu", vm.newsError ?: "", "Tekrar dene") { vm.refreshNews() }
                     }
-                    else -> itemsIndexed(vm.news, key = { _, n -> n.link }) { i, n ->
-                        if (i == 0) HeroNews(n) { open(n) } else NewsRow(n) { open(n) }
+                    list.isEmpty() -> item {
+                        CenterMessage(
+                            R.drawable.ic_news, "Haber bulunamadı",
+                            if (vm.newsQuery.isBlank()) "Bu konuda son 7 günde haber çıkmamış." else "\"${vm.newsQuery}\" için son 7 günde haber çıkmamış.",
+                        )
+                    }
+                    else -> itemsIndexed(list, key = { _, n -> n.link }) { i, n ->
+                        if (i > 0) HorizontalDivider(color = GH.Line)
+                        NewsStory(n, lead = i == 0, saved = n.link in savedLinks, { open(n) }, { vm.toggleSaved(n) }, { share(n) })
                     }
                 }
             }
@@ -104,75 +128,68 @@ fun NewsScreen(vm: MainViewModel) {
 }
 
 @Composable
-private fun HeroNews(n: NewsItem, onClick: () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = Color.Transparent,
-        border = BorderStroke(1.dp, GH.Gold.copy(alpha = 0.35f)),
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable(onClick = onClick),
-    ) {
-        Column(
-            Modifier
-                .background(Brush.linearGradient(listOf(Color(0xFF2B2410), GH.Surface, Color(0xFF0F2A1B))))
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            SectionLabel("🔥 Transfer gündemi", color = GH.Gold)
-            Text(n.title, color = GH.Text, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 26.sp)
-            Meta(n)
-        }
-    }
+private fun SearchBox(query: String, onSearch: (String) -> Unit) {
+    var text by rememberSaveable(query) { mutableStateOf(query) }
+    val focus = LocalFocusManager.current
+    OutlinedTextField(
+        value = text,
+        onValueChange = { text = it },
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        placeholder = { Text("Oyuncu ya da takım ara", color = GH.Muted, fontSize = 16.sp) },
+        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = GH.Muted) },
+        trailingIcon = {
+            if (text.isNotEmpty()) IconButton(onClick = { text = ""; focus.clearFocus(); if (query.isNotEmpty()) onSearch("") }) {
+                Icon(Icons.Filled.Close, contentDescription = "Aramayı temizle", tint = GH.Muted)
+            }
+        },
+        singleLine = true,
+        shape = RoundedCornerShape(10.dp),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus(); onSearch(text) }),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = GH.Green, unfocusedBorderColor = GH.Line,
+            focusedContainerColor = GH.Surface, unfocusedContainerColor = GH.Surface,
+            focusedTextColor = GH.Text, unfocusedTextColor = GH.Text, cursorColor = GH.Green,
+        ),
+    )
 }
 
+/** Gazete sayfası gibi: ilk haber manşet, gerisi başlık listesi. */
 @Composable
-private fun NewsRow(n: NewsItem, onClick: () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = GH.Surface,
-        border = BorderStroke(1.dp, GH.Line),
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick),
-    ) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
-            Initial(n.source, 36.dp, badgeColors[Math.floorMod(n.source.hashCode(), badgeColors.size)])
-            HSpace(12)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    n.title,
-                    color = GH.Text,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    lineHeight = 20.sp,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
+private fun NewsStory(n: NewsItem, lead: Boolean, saved: Boolean, onOpen: () -> Unit, onSave: () -> Unit, onShare: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(top = if (lead) 8.dp else 14.dp, bottom = 2.dp)) {
+        Text(
+            n.title,
+            color = GH.Text,
+            fontFamily = if (lead) GH.Display else null,
+            fontSize = if (lead) 32.sp else 17.sp,
+            lineHeight = if (lead) 35.sp else 23.sp,
+            fontWeight = if (lead) FontWeight.Bold else FontWeight.SemiBold,
+            maxLines = if (lead) 6 else 4,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                n.source, color = GH.Green, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+            )
+            HSpace(8)
+            val fresh = isFresh(n.published)
+            Text(
+                relativeTime(n.published), color = if (fresh) GH.Live else GH.Muted, fontSize = 14.sp,
+                fontWeight = if (fresh) FontWeight.Bold else FontWeight.Normal, maxLines = 1,
+            )
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = onSave) {
+                Icon(
+                    painterResource(if (saved) R.drawable.ic_saved else R.drawable.ic_save),
+                    contentDescription = if (saved) "Kayıtlardan çıkar" else "Haberi kaydet",
+                    tint = if (saved) GH.Green else GH.Muted, modifier = Modifier.size(21.dp),
                 )
-                Meta(n)
+            }
+            IconButton(onClick = onShare) {
+                Icon(painterResource(R.drawable.ic_share), contentDescription = "Haberi paylaş", tint = GH.Muted, modifier = Modifier.size(21.dp))
             }
         }
     }
-}
-
-@Composable
-private fun Meta(n: NewsItem) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(n.source, color = GH.Green, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-        Text("  ·  " + relativeTime(n.published), color = GH.Muted, fontSize = 12.sp, maxLines = 1)
-        if (isFresh(n.published)) {
-            HSpace(8)
-            NewBadge()
-        }
-    }
-}
-
-@Composable
-private fun NewBadge() {
-    Text(
-        "YENİ",
-        modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
-            .background(GH.Live)
-            .padding(horizontal = 6.dp, vertical = 2.dp),
-        color = Color.White,
-        fontSize = 10.sp,
-        fontWeight = FontWeight.Black,
-    )
 }

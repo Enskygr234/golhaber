@@ -1,6 +1,19 @@
-## GolHaber 1.1 ⚽
+## GolHaber 1.2 ⚽
 
-**Yenilikler**
+**Yeni tasarım**
+
+- Baştan çizilen ekranlar: çim zeminli öne çıkan maç, lig lig gruplanmış maç listesi, gazete gibi haber sayfası.
+- 🌗 Açık ve koyu tema (Ayarlar → Görünüm).
+
+**Yeni özellikler**
+
+- 🛡️ **Takımım sekmesi:** Sıradaki maç, son sonuçlar, fikstür, form ve ligdeki yer. 9 ulusal ligden istediğin takımı seçebilirsin.
+- 📋 **Saha dizilişi:** İlk 11'ler saha üzerinde.
+- 📈 **Form:** Maç ayrıntısında iki takımın son 5 maçı.
+- 🗓️ **15 günlük fikstür** ve "Canlı" filtresi.
+- 🔎 **Haberlerde arama**, kaydetme ve paylaşma. Maç skorunu da paylaşabilirsin.
+
+**1.1 ile hazırlananlar**
 
 - 📋 **Maç detayı:** Bir maça dokun; goller ve asistler, sarı/kırmızı kartlar, oyuncu değişiklikleri, istatistikler (topla oynama, şut, korner, pas…), ilk 11'ler, diziliş, stat ve hakem. Canlı maçta 30 saniyede bir yenilenir.
 - 📊 **Puan durumu:** Yeni "Puan" sekmesi. Avrupa kupası ve küme düşme bölgeleri renkli, favori takımın vurgulu.
